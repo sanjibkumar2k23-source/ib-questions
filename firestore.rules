@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Users: Can read/write their own profiles only
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Payments: Users can create records. Reads limited to the owner or admins. Update denied for clients.
+    match /payments/{paymentId} {
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid || 
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+      allow update, delete: if false; 
+    }
+    
+    // Admins: Access bounded only to explicitly verified backend administrators
+    match /admins/{adminId} {
+      allow read: if request.auth != null && request.auth.uid == adminId;
+      allow write: if false;
+    }
+  }
+}
