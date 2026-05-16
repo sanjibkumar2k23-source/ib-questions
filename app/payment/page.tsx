@@ -2,16 +2,16 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { auth, db, storage } from "@/src/lib/firebase";
+import { auth, db, storage } from "../../src/lib/firebase";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { collection, addDoc } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 import { useRouter } from "next/navigation";
 
 export default function PaymentPage() {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [error, setError] = useState("");
   const router = useRouter();
 
@@ -58,8 +58,9 @@ export default function PaymentPage() {
       });
 
       router.push("/success");
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      const error = err as Error;
+      setError(error.message);
       setUploading(false);
     }
   };

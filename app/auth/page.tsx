@@ -2,8 +2,8 @@
 "use client";
 
 import { useState } from "react";
-import { auth, googleProvider } from "@/src/lib/firebase";
-import { signInWithPopup, signInWithPhoneNumber, signInWithEmailLink, sendSignInLinkToEmail, RecaptchaVerifier } from "firebase/auth";
+import { auth, googleProvider } from "../../src/lib/firebase";
+import { signInWithPopup, signInWithPhoneNumber, sendSignInLinkToEmail, RecaptchaVerifier, ConfirmationResult } from "firebase/auth";
 import { useRouter } from "next/navigation";
 
 export default function AuthPage() {
@@ -11,7 +11,7 @@ export default function AuthPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
-  const [confirmationResult, setConfirmationResult] = useState<any>(null);
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [message, setMessage] = useState("");
   const router = useRouter();
 
@@ -19,8 +19,9 @@ export default function AuthPage() {
     try {
       await signInWithPopup(auth, googleProvider);
       router.push("/questions");
-    } catch (err: any) {
-      setMessage(err.message);
+    } catch (err) {
+      const error = err as Error;
+      setMessage(error.message);
     }
   };
 
@@ -34,14 +35,16 @@ export default function AuthPage() {
       await sendSignInLinkToEmail(auth, email, actionCodeSettings);
       window.localStorage.setItem("emailForSignIn", email);
       setMessage("Magic link sent! Check your inbox.");
-    } catch (err: any) {
-      setMessage(err.message);
+    } catch (err) {
+      const error = err as Error;
+      setMessage(error.message);
     }
   };
 
   const setupRecaptcha = () => {
-    if (!(window as any).recaptchaVerifier) {
-      (window as any).recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", {
+    const win = window as unknown as { recaptchaVerifier?: RecaptchaVerifier };
+    if (!win.recaptchaVerifier) {
+      win.recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", {
         size: "invisible",
       });
     }
@@ -50,23 +53,27 @@ export default function AuthPage() {
   const handlePhoneSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setupRecaptcha();
-    const appVerifier = (window as any).recaptchaVerifier;
+    const win = window as unknown as { recaptchaVerifier: RecaptchaVerifier };
+    const appVerifier = win.recaptchaVerifier;
     try {
       const confirmation = await signInWithPhoneNumber(auth, phone, appVerifier);
       setConfirmationResult(confirmation);
       setMessage("OTP sent to your phone number.");
-    } catch (err: any) {
-      setMessage(err.message);
+    } catch (err) {
+      const error = err as Error;
+      setMessage(error.message);
     }
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!confirmationResult) return;
     try {
       await confirmationResult.confirm(otp);
       router.push("/questions");
-    } catch (err: any) {
-      setMessage(err.message);
+    } catch (err) {
+      const error = err as Error;
+      setMessage(error.message);
     }
   };
 
@@ -91,7 +98,7 @@ export default function AuthPage() {
         ))}
       </div>
 
-      {message && <p className="text-xs text-neutral-600 bg-neutral-50 p-3 rounded border border-neutral-150">{message}</p>}
+      {message && <p className="text-xs text-neutral-600 bg-neutral-50 p-3 rounded border border-neutral-200">{message}</p>}
 
       {activeTab === "google" && (
         <button
